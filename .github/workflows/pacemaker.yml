@@ -1,0 +1,35 @@
+# Keeps the heart beating when GitHub's own timer is late or silent: waits until the next deadline or puzzle
+# opening (at most 50 minutes), then starts a heartbeat. Every heartbeat starts a fresh waiter, and a new waiter
+# cancels the old one, so exactly one is ever waiting. When the repo dies, nothing is due and the chain stops.
+name: Pacemaker
+on:
+  workflow_dispatch:
+concurrency:
+  group: pacemaker
+  cancel-in-progress: true
+permissions:
+  actions: write
+  contents: read
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4.3.1
+        with:
+          ref: main
+      - name: How long until something is due
+        id: pace
+        run: |
+          if git fetch --depth 1 origin heart 2>/dev/null && git show FETCH_HEAD:state.json > state.json 2>/dev/null; then
+            echo "seconds=$(python3 -m heart.pace state.json)" >> "$GITHUB_OUTPUT"
+          else
+            echo "seconds=$(python3 -m heart.pace --birth life.json)" >> "$GITHUB_OUTPUT"   # not born yet
+          fi
+      - name: Wait, then beat
+        if: steps.pace.outputs.seconds != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sleep ${{ steps.pace.outputs.seconds }}
+          gh workflow run heart.yml -R "$GITHUB_REPOSITORY" --ref main

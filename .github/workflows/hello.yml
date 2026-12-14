@@ -1,0 +1,16 @@
+# Run once by hand on launch day: the repo's owner gets one notification, from the robot, that it is live.
+name: Hello
+on:
+  workflow_dispatch:
+permissions:
+  issues: write
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          R: ${{ github.repository }}
+        run: |
+          owner="${R%%/*}"
+          gh issue create -R "$R" --assignee "$owner" --title "This repo is alive: launch notes for its owner" --body "@$owner it's live. Puzzle 1 is open: https://github.com/$R/issues?q=label%3Apuzzle. The robot pings you again only on day 85, to pick the survivors' gift, and once more on day 95 if it is not sealed yet. Close this whenever you like."
