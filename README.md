@@ -28,7 +28,7 @@ Today's puzzle is a short list of whole numbers made by a hidden rule. Reply to 
 number. The first right answer saves the repo and puts your name on the Wall, next to how close it came.
 
 Want it to count in your GitHub contributions? Save it with a pull request instead: add one new file,
-`saves/day-N.txt` (N is the puzzle number, so `saves/day-1.txt` for puzzle 1), with your answer in it. If it's right and in time, the robot merges it.
+`saves/day-N.txt` (N is the puzzle number, so `saves/day-1.txt` for puzzle 1), with your answer in it. The robot checks it on its next run (within about 15 minutes) and merges it if it was right and in time when you opened it.
 
 ## The rules
 
@@ -56,7 +56,7 @@ Want it to count in your GitHub contributions? Save it with a pull request inste
 
 ## How it works
 
-Plain Python and three small GitHub Actions workflows, no outside services. Every 15 minutes, on every answer, and
+Plain Python and three small GitHub Actions workflows, no outside services. Every 15 minutes, on every comment answer, and
 whenever a deadline or a new puzzle is due (the [pacemaker](.github/workflows/pacemaker.yml) makes sure of that
 even when GitHub's own timer is late), the robot ([heart/run.py](heart/run.py)) reads everything new, judges it, moves the clock
 ([heart/life.py](heart/life.py)) and repaints the picture ([paint/paint.py](paint/paint.py)). Each puzzle is

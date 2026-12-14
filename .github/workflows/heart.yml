@@ -1,14 +1,13 @@
 # The heartbeat. Every run reads everything new (answers in comments and pull requests), judges it by the time it
 # was posted, moves the clock, and repaints the picture. State lives on the `heart` branch, which is rewritten
-# each run (no history), so when the repo dies the Wall of rescuers is really gone.
+# each run (no history). Pull requests have no trigger of their own (GitHub blocks pull_request_target on public
+# repos by default, and it's safer off): the next beat reads them and judges them by the time they were opened.
 name: Heartbeat
 on:
   schedule:
     - cron: "7,22,37,52 * * * *"   # off the top of the hour, when GitHub's timer is busiest and most often late
   issue_comment:
     types: [created, edited]
-  pull_request_target:
-    types: [opened, synchronize, reopened]
   workflow_dispatch:
 concurrency:
   group: heart          # one run at a time; a skipped run loses nothing, the next one reads everything new
