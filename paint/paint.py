@@ -86,10 +86,24 @@ def when(ts):
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%H:%M UTC")
 
 
+def who(user):
+    """A GitHub name short enough to fit the picture (names run up to 39 characters)."""
+    return "@" + (user if len(user) <= 16 else user[:15] + "…")
+
+
+def on(ts):
+    """A date and time, so a deadline days away never reads like a few minutes from now."""
+    t = datetime.fromtimestamp(ts, timezone.utc)
+    return f"{t:%b} {t.day}, {t:%H:%M} UTC"
+
+
 LAYOUTS = {
-    # the words must end above the chart; main() checks it
-    "wide": dict(W=1680, H=760, cx=350, cy=380, R=260, text=(730, 50), line=(730, 540, 1620, 680), big=112, fe=24, fx=17),
-    "phone": dict(W=820, H=1290, cx=410, cy=290, R=215, text=(60, 550), line=(50, 1090, 770, 1170), big=104, fe=30, fx=23),
+    # the words must end above the chart; main() checks it. The README shows "wide" about half size and "phone"
+    # a little under half, so no text here is smaller than 24 px (about 12 px on screen).
+    "wide": dict(W=1680, H=760, cx=350, cy=380, R=260, text=(730, 44), line=(730, 590, 1620, 676), big=100,
+                 fe=32, fx=26, fs=28, fmid=54, fl=26, fb=32),
+    "phone": dict(W=820, H=1290, cx=410, cy=290, R=215, text=(60, 540), line=(50, 1100, 770, 1170), big=100,
+                  fe=34, fx=26, fs=28, fmid=52, fl=24, fb=30),
 }
 
 
@@ -157,7 +171,7 @@ def paint(state, layout="wide"):
     hole.paste(letter, (0, 0), mask)
     base.alpha_composite(hole)
     # the label in the middle, on a small dark plate so the letter doesn't fight it
-    fl, fb = font("Medium", 20), font("Bold", 26)
+    fl, fb = font("Medium", L["fl"]), font("Bold", L["fb"])
     t1 = "THE LETTER IS LOST" if dead else "SEALED LETTER"
     gone = state.get("key_destroyed")
     t2 = ("its key was destroyed" if gone else "it will never be opened") if dead else f"opens on day {LETTER_DAY}"
@@ -176,7 +190,7 @@ def paint(state, layout="wide"):
     # the words
     x0, y0 = L["text"]
     day = state["died_day"] if dead else state["day"]
-    fs, fmid = font("Medium", 22), font("Bold", 44)
+    fs, fmid = font("Medium", L["fs"]), font("Bold", L["fmid"])
     big = L["big"]
     head = f"DIED · DAY {day}" if dead else f"DAY {day}"
     while font("Bold", big).getlength(head) > W - x0 - 90:
@@ -192,7 +206,7 @@ def paint(state, layout="wide"):
     elif unborn:
         d.text((x0 - 6, y0 + 30), "DAY 0", font=fbig, fill=MINT + (255,))
         lines = [("not born yet", MINT, fmid)]
-        opens = datetime.fromtimestamp(state["opens"], timezone.utc).strftime("%b %-d, %H:%M UTC")
+        opens = on(state["opens"])
         extra = [f"Puzzle 1 opens {opens}.",
                  "Then it has 3 days to be solved, or it dies.",
                  "Watch this space."]
@@ -204,30 +218,35 @@ def paint(state, layout="wide"):
         v = state["saves"][-1]
         d.text((x0 - 6, y0 + 30), head, font=fbig, fill=MINT + (255,))
         lines = [("saved for today", MINT, fmid)]
-        extra = [f"Saved by @{v['user']} with {human(v['left'])} left.",
-                 f"Puzzle {day + 1} opens at {when(next_open(v['at'], LIFE_))}.",
+        extra = [f"Saved by {who(v['user'])} with {human(v['left'])} left.",
+                 f"Puzzle {day + 1} opens {on(next_open(v['at'], LIFE_))}.",
                  f"{LETTER_DAY - day} days until the letter opens."]
     else:
         d.text((x0 - 6, y0 + 30), head, font=fbig, fill=MINT + (255,))
         lines = [(f"dies in {human(left)}", MAG if urgent else MINT, fmid)]
         last = state["saves"][-1] if state["saves"] else None
-        extra = [f"Solve puzzle {day} by {when(state['deadline'])} or it dies."]
+        extra = [f"Solve puzzle {day} by {on(state['deadline'])} or it dies."]
         if last and last.get("user"):
-            extra.append(f"Saved last by @{last['user']} with {human(last['left'])} left.")
+            extra.append(f"Saved last by {who(last['user'])} with {human(last['left'])} left.")
         elif state.get("buffer_note"):
             extra.append(state["buffer_note"])
         extra.append(f"{LETTER_DAY - day} days until the letter opens.")
-        extra.append("Today's puzzle: see the issue below.")
+        extra.append("Tap the picture for today's puzzle.")
     y = y0 + 30 + big + 18
     for t, col, f in lines:
         for part in wrap(t, f, W - x0 - 40):
             d.text((x0, y), part, font=f, fill=col + (255,))
-            y += 62
+            y += int(L["fmid"] * 1.3)
     fe = font("Medium", L["fe"])
+    room = L["line"][1] - 30 - L["fx"] * 1.4 - 6
+    step = int(L["fe"] * 1.4)
+    # the last lines are nice to have: drop them, never shrink the words, when a long name needs the room
+    while len(extra) > 1 and y + step * sum(len(wrap(t, fe, W - x0 - 40)) for t in extra) > room:
+        extra.pop()
     for t in extra:
         for part in wrap(t, fe, W - x0 - 40):
             d.text((x0, y), part, font=fe, fill=((190, 190, 190) if dead else DIM) + (230,))
-            y += int(L["fe"] * 1.5)
+            y += step
 
     if y > L["line"][1] - 30 - L["fx"] * 1.4 - 6:
         raise ValueError(f"{layout}: the words run into the chart; shorten them")
@@ -248,7 +267,7 @@ def paint(state, layout="wide"):
             top_y = min(sy(sv["left"]), ly1 - 3)
             d.rectangle([x - bw / 2, top_y, x + bw / 2, ly1], fill=c + (230 if near else 170,))
             if sv is closest and near and sv.get("user"):
-                lab = f"@{sv['user']}, {human(sv['left'])} left"
+                lab = f"{who(sv['user'])}, {human(sv['left'])} left"
                 d.line([x, ly1 + 4, x, ly1 + 10], fill=MAG + (255,), width=2)
                 d.line([x, ly1 + 10, x, ly1 + 14 + L["fx"]], fill=MAG + (255,), width=2)
                 lx_ = min(max(x, lx0 + fx.getlength(lab) / 2), lx1 - fx.getlength(lab) / 2)
